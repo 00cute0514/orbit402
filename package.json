@@ -1,0 +1,28 @@
+{
+  "name": "orbit402",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "prestart": "node scripts/build.mjs",
+    "start": "node src/server.ts",
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "test": "node --test test/*.test.ts",
+    "testnet": "node scripts/deploy-or-verify-testnet.mjs",
+    "scan": "node scripts/scan.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}

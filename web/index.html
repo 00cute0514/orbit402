@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Orbit402 | Stellar payment inspector</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap mast">
+        <a class="brand" href="/" aria-label="Orbit402 home"
+          ><svg viewBox="0 0 42 42" aria-hidden="true">
+            <circle cx="21" cy="21" r="14" fill="currentColor" />
+            <ellipse
+              cx="21"
+              cy="21"
+              rx="22"
+              ry="6"
+              transform="rotate(-35 21 21)"
+              fill="none"
+              stroke="white"
+              stroke-width="4"
+            />
+            <ellipse
+              cx="21"
+              cy="21"
+              rx="22"
+              ry="6"
+              transform="rotate(-35 21 21)"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            /></svg
+          >Orbit<span>402</span></a
+        >
+        <nav>
+          <button id="home" aria-pressed="true">Playground</button
+          ><button id="explore" aria-pressed="false">Testnet explorer</button>
+        </nav>
+        <span class="network" id="network">Local sandbox</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="local">
+        <div class="lead">
+          <div>
+            <h1>Payment playground</h1>
+            <p>
+              Sign a metered API request and follow the decision through a
+              Stellar vault.
+            </p>
+          </div>
+          <button class="secondary" id="reset">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg
+            >New session
+          </button>
+        </div>
+        <div class="grid">
+          <section class="panel request">
+            <div class="spread">
+              <h2>API request</h2>
+              <span class="code muted" id="price"></span>
+            </div>
+            <div class="compose">
+              <label class="target"
+                ><span>GET</span
+                ><select id="endpoint" aria-label="Paid endpoint"></select
+              ></label>
+              <button id="run" class="primary">
+                Run payment
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 12h14m-6-6 6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+            <div class="hint" id="hint"></div>
+            <ol id="steps">
+              <li>
+                <i>1</i>
+                <div>
+                  <strong>Request access</strong>
+                  <p>Fetch the gateway’s payment terms.</p>
+                </div>
+                <output>Ready</output>
+              </li>
+              <li>
+                <i>2</i>
+                <div>
+                  <strong>Sign the vault call</strong>
+                  <p>Bind the quote to this session and nonce.</p>
+                </div>
+                <output>Waiting</output>
+              </li>
+              <li>
+                <i>3</i>
+                <div>
+                  <strong>Evaluate policy</strong>
+                  <p>Verify the signature before releasing data.</p>
+                </div>
+                <output>Waiting</output>
+              </li>
+            </ol>
+            <div class="spread decision">
+              <p id="verdict" role="status">Starting session…</p>
+              <button class="link" id="replay" disabled>Replay proof</button>
+            </div>
+          </section>
+          <aside class="vault">
+            <div class="spread">
+              <h2>Session vault</h2>
+              <span id="life"></span>
+            </div>
+            <div class="meter">
+              <svg viewBox="0 0 368 166" aria-hidden="true">
+                <path
+                  d="M50 158a134 134 0 0 1 268 0"
+                  stroke="#354762"
+                  stroke-width="12"
+                  stroke-dasharray="1 5"
+                />
+                <path
+                  d="M65 158a119 119 0 0 1 238 0"
+                  stroke="#334564"
+                  stroke-width="11"
+                  stroke-linecap="round"
+                />
+                <path
+                  id="arc"
+                  d="M65 158a119 119 0 0 1 238 0"
+                  stroke="#68ddce"
+                  stroke-width="11"
+                  stroke-linecap="round"
+                  pathLength="1"
+                />
+                <circle
+                  id="pin"
+                  cx="303"
+                  cy="158"
+                  r="6"
+                  fill="#fff"
+                  stroke="#68ddce"
+                  stroke-width="3"
+                />
+              </svg>
+              <div>
+                <span>Daily allowance left</span><strong id="available"></strong
+                ><small id="spent"></small>
+              </div>
+            </div>
+            <div class="vaultrows">
+              <label
+                >Daily cap
+                <select id="budget" aria-label="Daily cap for a new session">
+                  <option value="300000">0.030 XLM</option>
+                  <option value="500000" selected>0.050 XLM</option>
+                  <option value="1000000">0.100 XLM</option>
+                </select></label
+              >
+              <div>Allowed recipient <code id="recipient"></code></div>
+              <div>
+                <span id="balLabel">Vault balance</span>
+                <code id="balance"></code>
+              </div>
+              <div>Clock / next nonce <code id="clock"></code></div>
+            </div>
+            <div class="controls">
+              <button id="tomorrow">Next day</button
+              ><button id="expire">Expire</button
+              ><button id="revoke">Revoke</button>
+            </div>
+          </aside>
+        </div>
+        <section class="panel trace">
+          <div class="spread">
+            <h2>Protocol inspector</h2>
+            <button class="link" id="copy" disabled>Copy JSON</button>
+          </div>
+          <div id="tabs">
+            <button aria-pressed="true">Resource</button
+            ><button aria-pressed="false">402 challenge</button
+            ><button aria-pressed="false">Signature</button
+            ><button aria-pressed="false">Receipt</button>
+          </div>
+          <div class="payload">
+            <span class="code" id="header"></span>
+            <pre id="payload"></pre>
+          </div>
+        </section>
+        <p class="note">
+          Local simulation uses sample data, a manual UTC clock and an ephemeral
+          key. Changing the cap starts a new session. No funds move on Stellar.
+        </p>
+      </section>
+      <section id="live" hidden>
+        <div class="lead">
+          <div>
+            <h1>Testnet explorer</h1>
+            <p>
+              Read public Stellar data. Local payment receipts stay in the
+              playground.
+            </p>
+          </div>
+          <button class="secondary" id="refresh">Refresh ledger</button>
+        </div>
+        <div class="grid">
+          <section class="panel request">
+            <h2>Verify a transaction</h2>
+            <p>
+              Compare a Testnet hash with the transaction envelope returned by
+              RPC.
+            </p>
+            <form id="lookup">
+              <label for="hash">Transaction hash</label
+              ><input
+                autocomplete="off"
+                id="hash"
+                required
+                pattern="[a-fA-F0-9]{64}"
+                maxlength="64"
+                placeholder="64 hexadecimal characters"
+              />
+              <div class="spread">
+                <button id="sample" type="button" class="link" disabled>
+                  Use latest public sample</button
+                ><button class="primary">Verify hash</button>
+              </div>
+            </form>
+            <p id="txstatus" role="status">
+              Public samples are unrelated to Orbit402.
+            </p>
+            <pre id="tx"></pre>
+          </section>
+          <aside class="vault">
+            <div class="spread">
+              <h2>Latest ledger</h2>
+              <span class="code">Testnet</span>
+            </div>
+            <strong id="sequence">...</strong>
+            <p id="close"></p>
+            <div class="vaultrows">
+              <div>Protocol <code id="protocol"></code></div>
+              <div>Median fee <code id="median"></code></div>
+              <div>90th percentile <code id="p90"></code></div>
+              <div>Horizon fee ledger <code id="feeLedger"></code></div>
+            </div>
+            <p id="health" role="status"></p>
+          </aside>
+        </div>
+      </section>
+      <footer><span>Orbit402</span> <span>Stellar / Soroban</span></footer>
+    </main>
+  </body>
+</html>
