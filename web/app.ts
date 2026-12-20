@@ -21,6 +21,7 @@ const controls = ["tomorrow", "revoke", "expire"];
 let state: Session, key: Keypair;
 let last: { proof: string; path: string } | undefined;
 let messages: { label: string; body: unknown }[] = [];
+let rejectedReceipt: { label: string; note: string } | undefined;
 const reasons: Record<string, string> = {
   nonce_used: "This nonce has already been spent.",
   daily_cap: "This payment would exceed the daily cap.",
@@ -39,6 +40,13 @@ function show(index: number) {
     tab.setAttribute("aria-pressed", String(i === index)),
   );
   const entry = messages[index];
+  if (!entry && index === 3 && rejectedReceipt) {
+    el("header").textContent = rejectedReceipt.label;
+    el("payload").textContent = rejectedReceipt.note;
+    button("copy").disabled = true;
+    el("payload").scrollTop = 0;
+    return;
+  }
   el("header").textContent = entry?.label ?? "No exchange recorded";
   el("payload").textContent = entry
     ? JSON.stringify(entry.body, null, 2)
@@ -62,6 +70,7 @@ function step(index: number, text: string, style = "done") {
 }
 function clear() {
   messages = [];
+  rejectedReceipt = undefined;
   last = undefined;
   steps.forEach((_, i) => step(i, i ? "Waiting" : "Ready", ""));
   show(0);
@@ -193,6 +202,7 @@ async function settle(attempt: { proof: string; path: string }) {
   };
   if (response.ok) {
     state = body.session;
+    rejectedReceipt = undefined;
     messages[3] = {
       label: "Payment-Response / decoded",
       body: decode(response.headers.get("payment-response")!),
@@ -202,6 +212,16 @@ async function settle(attempt: { proof: string; path: string }) {
     render();
   } else {
     messages.length = 3;
+    const code = typeof body.error === "string" ? body.error : "rejected";
+    rejectedReceipt = {
+      label: "No Payment-Response / HTTP " + response.status + " rejected",
+      note:
+        "No Payment-Response receipt header was issued because the gateway rejected this signed request with HTTP " +
+        response.status +
+        " (" +
+        code +
+        "). Inspect Resource, 402 challenge, and Signature for the recorded exchange.",
+    };
     step(2, String(response.status), "blocked");
     verdict(reasons[body.error] ?? body.error, "blocked");
   }
@@ -231,7 +251,21 @@ button("replay").onclick = () =>
   });
 
 let sample = "",
-  interval: number | undefined;
+  interval: number | undefined,
+  lookupToken = 0;
+const hashInput = el<HTMLInputElement>("hash");
+function resetLookup(statusText: string) {
+  lookupToken += 1;
+  el("txstatus").textContent = statusText;
+  el("tx").textContent = "";
+}
+hashInput.oninput = () => {
+  resetLookup(
+    hashInput.value.trim()
+      ? "Unverified hash. Click Verify hash to query Testnet RPC."
+      : "Public samples are unrelated to Orbit402.",
+  );
+};
 async function refresh() {
   if (button("refresh").disabled) return;
   button("refresh").disabled = true;
@@ -257,26 +291,30 @@ async function refresh() {
 }
 button("refresh").onclick = refresh;
 button("sample").onclick = () => {
-  el<HTMLInputElement>("hash").value = sample;
+  hashInput.value = sample;
+  resetLookup("Sample hash loaded (unverified). Click Verify hash to inspect.");
 };
 el("lookup").onsubmit = async (e) => {
   e.preventDefault();
+  const requestedHash = hashInput.value.trim();
+  const token = ++lookupToken;
   const submit = el("lookup").querySelector(".primary") as HTMLButtonElement;
   submit.disabled = true;
   el("txstatus").textContent = "Reading Testnet…";
   el("tx").textContent = "";
   try {
-    const response = await fetch(
-      "/api/tx/" + el<HTMLInputElement>("hash").value,
-    );
+    const response = await fetch("/api/tx/" + requestedHash);
     if (!response.ok) throw Error();
     const data: Awaited<ReturnType<typeof verify>> = await response.json();
+    if (token !== lookupToken || hashInput.value.trim() !== requestedHash)
+      return;
     el("txstatus").textContent =
       data.status === "NOT_FOUND"
         ? "Not found in recent RPC history."
         : data.status + " / Testnet envelope hash matched";
     el("tx").textContent = JSON.stringify(data, null, 2);
   } catch {
+    if (token !== lookupToken) return;
     el("txstatus").textContent =
       "Verification unavailable. Retry with a recent Testnet hash.";
   } finally {

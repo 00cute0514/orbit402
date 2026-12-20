@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import {
   Address,
   Asset,
@@ -84,6 +86,52 @@ export function operations(wasm, owner, agent, merchant, expires) {
   };
 }
 
+function requireReturnValue(result, label) {
+  if (!result || result.returnValue === undefined || result.returnValue === null)
+    throw Error("Missing Soroban returnValue for " + label);
+  return scValToNative(result.returnValue);
+}
+
+export async function runDeployFlow({
+  ops,
+  owner,
+  agent,
+  submitFn = submit,
+  verifyFn = verify,
+  log = console.log,
+  warn = console.warn,
+}) {
+  await submitFn(owner, ops.upload);
+  const created = await submitFn(owner, ops.create);
+  const id = requireReturnValue(created, "create");
+  log("Testnet contract", id);
+  await submitFn(owner, ops.fund(id));
+  const paid = await submitFn(agent, ops.pay(id));
+  if (requireReturnValue(paid, "spend") !== 100000n)
+    throw Error("Unexpected vault debit");
+  const refund = await submitFn(owner, ops.reclaim(id));
+  if (requireReturnValue(refund, "reclaim") !== 900000n)
+    throw Error("Unexpected refund");
+  log("Vault closed. Returned 0.090 XLM on Testnet.");
+  let verified = null;
+  try {
+    verified = await verifyFn(paid.txHash);
+    log(JSON.stringify(verified, null, 2));
+  } catch (err) {
+    warn(
+      "Secondary verification read failed after confirmed spend and reclaim:",
+      paid.txHash,
+      err instanceof Error ? err.message : String(err),
+    );
+  }
+  return {
+    contractId: id,
+    spendTxHash: paid.txHash,
+    reclaimTxHash: refund.txHash,
+    verified,
+  };
+}
+
 async function deploy() {
   const wasm = await readFile(
     new URL("../artifacts/orbit_vault.wasm", import.meta.url),
@@ -110,19 +158,7 @@ async function deploy() {
     BigInt(head.closeTime) + 3600n,
   );
   console.log("WASM digest", hex(hash(wasm)));
-  await submit(owner, ops.upload);
-  const created = await submit(owner, ops.create);
-  const id = scValToNative(created.returnValue);
-  console.log("Testnet contract", id);
-  await submit(owner, ops.fund(id));
-  const paid = await submit(agent, ops.pay(id));
-  if (scValToNative(paid.returnValue) !== 100000n)
-    throw Error("Unexpected vault debit");
-  console.log(JSON.stringify(await verify(paid.txHash), null, 2));
-  const refund = await submit(owner, ops.reclaim(id));
-  if (scValToNative(refund.returnValue) !== 900000n)
-    throw Error("Unexpected refund");
-  console.log("Vault closed. Returned 0.090 XLM on Testnet.");
+  await runDeployFlow({ ops, owner, agent });
 }
 
 async function run() {
@@ -133,11 +169,19 @@ async function run() {
   const head = target ? null : await ledger();
   if (head)
     console.log("Read-only Testnet sample, unrelated to this project", head);
-  const result = await verify(target || head.hash);
+  const txHash = target || head?.hash;
+  if (!txHash) throw Error("No transaction hash available");
+  const result = await verify(txHash);
   console.log(JSON.stringify(result, null, 2));
   if (result.status !== "SUCCESS") process.exitCode = 1;
 }
-if (import.meta.main)
+
+const isMain =
+  import.meta.main ??
+  (Boolean(process.argv[1]) &&
+    import.meta.url === pathToFileURL(resolve(process.argv[1])).href);
+
+if (isMain)
   run().catch((e) => {
     console.error(
       "Testnet task failed.",
