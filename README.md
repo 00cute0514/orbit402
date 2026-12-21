@@ -31,7 +31,16 @@ Open [127.0.0.1:4402](http://127.0.0.1:4402). The start command bundles the brow
 
 **Testnet.** The explorer reads [Horizon](https://developers.stellar.org/docs/data/apis/horizon) and [Stellar RPC](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getTransaction). It recomputes the transaction hash using the Testnet passphrase. It reports the RPC status separately. For matching `spend` calls it also decodes the arguments. A matching hash alone proves neither merchant identity nor payment for a specific invoice. The public sample is independent of Orbit402.
 
-**Deployment evidence.** No project contract ID or transaction is claimed in this local package. The bundled WASM runs in the Soroban test host. The opt-in deployment script has offline operation tests. Its write path still needs a live Testnet run. Testnet can reset and RPC retains limited history.
+**Deployment evidence (Verified on Stellar Testnet, 2026-12-21).** Executed via `npm run testnet -- --deploy` against Stellar Testnet (Ledger `6358281`, WASM SHA-256 `47cc612cca091863e9062b04bcc629494f66d0bdc5e78cdb556302055b46d2df`):
+
+- **Soroban Vault Contract ID**: `CA2ZUHSDO2KMTQWPAMOJKWXL7KEALNWMLYR4SUVLCCLB3YC5SAYPSN6I`
+- **Upload WASM TX**: `77957aa721dcfaeb5b6feb79237ace800203490eebfd19f75352ab0f40a76cd2`
+- **Deploy Vault TX**: `43a550053af69ba483a02151c460b4cbdd996748f0d6636b80c0ceef97702063`
+- **Fund Vault TX (`0.100 XLM`)**: `22a9dabc50604bd94725fe81eacf29848f92f6dcbf9068cc149684fad26f8fef`
+- **Verified `spend` TX (`100000` stroops / `0.010 XLM`, `nonce: 0`, `SUCCESS`)**: `d8cd4d2cc6d18c829b5561be7e52173a0f9d6452481114d12a53019081214738` (verify anytime with `npm run testnet -- d8cd4d2cc6d18c829b5561be7e52173a0f9d6452481114d12a53019081214738`)
+- **Verified `reclaim` Refund TX (`0.090 XLM` returned, `SUCCESS`)**: `60c48b52b65950733980364077fcb746a377c84f89aa49350edb842d32114903`
+
+Note: Stellar Testnet resets periodically and RPC retains bounded history.
 
 ## Run the checks
 
